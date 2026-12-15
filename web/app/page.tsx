@@ -7,7 +7,7 @@ import { HoldButton } from "@/components/HoldButton";
 import { ReadSheet } from "@/components/ReadSheet";
 import { Sheet } from "@/components/Sheet";
 import { RequireAuth } from "@/lib/auth";
-import { post, refreshAll, useApi } from "@/lib/api";
+import { del, post, refreshAll, useApi } from "@/lib/api";
 import type { Today } from "@/lib/types";
 
 type ChallengeBrief = { name: string; status: string; day_number: number; length: number; streak: number; days_done: number; attempt: { number: number } };
@@ -39,6 +39,19 @@ function TodayView() {
     try {
       await post("/api/sessions/manual", { minutes: data.goals.write_minutes });
       if ("vibrate" in navigator) navigator.vibrate?.(10);
+      refreshAll(...REFRESH);
+    } catch (e) {
+      setActionError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const undoWriting = async () => {
+    setBusy("undo");
+    setActionError(null);
+    try {
+      await del("/api/sessions/manual/last");
       refreshAll(...REFRESH);
     } catch (e) {
       setActionError(e);
@@ -95,6 +108,10 @@ function TodayView() {
                 <span className="tabular">{Math.round(day.write_minutes)}</span> minutes logged ·{" "}
                 <button className="font-medium text-accent" onClick={() => setLogSheet(true)}>
                   add more
+                </button>{" "}
+                ·{" "}
+                <button className="font-medium text-accent disabled:opacity-40" disabled={!!busy} onClick={undoWriting}>
+                  undo
                 </button>
               </>
             ) : (

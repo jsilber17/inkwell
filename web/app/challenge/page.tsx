@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ErrorText, Loading, PageTitle, ProgressBar, Section } from "@/components/Bits";
 import { Sheet } from "@/components/Sheet";
 import { RequireAuth } from "@/lib/auth";
-import { patch, post, refreshAll, useApi } from "@/lib/api";
+import { api, del, patch, post, refreshAll, useApi } from "@/lib/api";
 import { addDays, prettyDate } from "@/lib/format";
 
 type RuleKey = "write" | "read";
@@ -43,7 +43,14 @@ function Checklist({ data, day, onChange }: { data: Challenge; day: Day; onChang
     setBusy(key);
     setError(null);
     try {
-      onChange(await patch<Challenge>(`/api/challenge/days/${day.date}`, { [key]: !day.rules[key].manual }));
+      const r = day.rules[key];
+      if (key === "write" && r.auto && !r.manual) {
+        // Met by logged minutes: unticking undoes the last minutes logged that day.
+        await del(`/api/sessions/manual/last?date=${day.date}`);
+        onChange(await api<Challenge>("/api/challenge"));
+      } else {
+        onChange(await patch<Challenge>(`/api/challenge/days/${day.date}`, { [key]: !r.manual }));
+      }
       refreshAll("/api/days", "/api/today");
     } catch (e) {
       setError(e);
@@ -58,7 +65,9 @@ function Checklist({ data, day, onChange }: { data: Challenge; day: Day; onChang
       key === "write"
         ? `${Math.round(day.write_minutes)} of ${data.goals.write_minutes} minutes logged`
         : `${day.pages} of ${data.goals.pages} pages logged`;
-    return r.manual && !r.auto ? `${logged}, ticked by hand` : logged;
+    if (r.manual && !r.auto) return `${logged}, ticked by hand`;
+    if (r.auto && key === "write") return `${logged}. Tap to undo the last log`;
+    return logged;
   };
 
   return (
@@ -69,8 +78,8 @@ function Checklist({ data, day, onChange }: { data: Challenge; day: Day; onChang
       <ul className="divide-y divide-[var(--gridline)] border-y border-[var(--gridline)]">
         {data.rules.map((rule) => {
           const r = day.rules[rule.key];
-          // Met by logged minutes or pages: nothing to untick here.
-          const locked = !editable || busy !== null || (r.auto && !r.manual);
+          // Pages come from the reading log; remove them there (Books) rather than here.
+          const locked = !editable || busy !== null || (rule.key === "read" && r.auto && !r.manual);
           return (
             <li key={rule.key}>
               <button className="flex w-full items-center gap-4 py-3.5 text-left" onClick={() => toggle(rule.key)} disabled={locked} aria-pressed={r.met}>
