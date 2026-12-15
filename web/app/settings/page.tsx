@@ -154,7 +154,7 @@ function SettingsView() {
         </div>
       </Section>
 
-      <button className="btn-ghost w-full bg-surface text-bad shadow-[var(--shadow)]" onClick={() => signOut()}>
+      <button className="mx-auto block py-2 text-[15px] text-bad" onClick={() => signOut()}>
         Sign out
       </button>
     </div>

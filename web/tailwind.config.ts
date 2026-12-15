@@ -25,9 +25,9 @@ export default {
         del: v("del"),
       },
       fontFamily: {
-        sans: ["-apple-system", "BlinkMacSystemFont", "\"SF Pro Text\"", "Inter", "system-ui", "\"Segoe UI\"", "sans-serif"],
-        display: ["-apple-system", "BlinkMacSystemFont", "\"SF Pro Display\"", "Inter", "system-ui", "sans-serif"],
-        serif: ["\"Iowan Old Style\"", "\"Palatino Linotype\"", "Palatino", "Georgia", "serif"],
+        sans: ["-apple-system", "BlinkMacSystemFont", "\"SF Pro Text\"", "system-ui", "\"Segoe UI\"", "sans-serif"],
+        display: ["ui-serif", "\"New York\"", "\"Iowan Old Style\"", "Charter", "Georgia", "serif"],
+        serif: ["ui-serif", "\"New York\"", "\"Iowan Old Style\"", "Charter", "Georgia", "serif"],
       },
     },
   },

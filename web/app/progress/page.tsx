@@ -21,12 +21,12 @@ type Detail = { day: Day; pieces: PieceSummary[]; reading: { title: string; page
 
 function Tile({ label, value, unit, sub, color }: { label: string; value: string; unit?: string; sub?: string; color?: string }) {
   return (
-    <div className="card p-4">
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink2">
+    <div className="border-t border-[var(--gridline)] pt-3">
+      <p className="flex items-center gap-1.5 text-[13px] text-ink2">
         {color && <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden />}
         {label}
       </p>
-      <p className="tabular mt-2 font-display text-[30px] font-bold leading-none tracking-[-0.02em]">
+      <p className="tabular mt-2 font-serif text-[34px] leading-none">
         {value}
         {unit && <span className="ml-1 text-[15px] font-medium tracking-normal text-muted">{unit}</span>}
       </p>
@@ -50,13 +50,13 @@ function Calendar({ onPick }: { onPick: (d: string) => void }) {
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
-    <section className="card space-y-4">
+    <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <button className="flex h-9 w-9 items-center justify-center rounded-full bg-surface2 text-ink2" onClick={() => shift(-1)} aria-label="Previous month">
+        <button className="flex h-9 w-9 items-center justify-center text-ink2" onClick={() => shift(-1)} aria-label="Previous month">
           ‹
         </button>
-        <p className="font-display text-[17px] font-bold">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
-        <button className="flex h-9 w-9 items-center justify-center rounded-full bg-surface2 text-ink2" onClick={() => shift(1)} aria-label="Next month">
+        <p className="font-serif text-[22px]">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+        <button className="flex h-9 w-9 items-center justify-center text-ink2" onClick={() => shift(1)} aria-label="Next month">
           ›
         </button>
       </div>
@@ -76,7 +76,7 @@ function Calendar({ onPick }: { onPick: (d: string) => void }) {
               key={date}
               disabled={future}
               onClick={() => onPick(date)}
-              className={`flex aspect-square flex-col items-center justify-center rounded-full text-[15px] font-medium transition ${date === today ? "bg-primary text-primary-ink" : ""} ${future ? "opacity-35" : "active:bg-surface2"}`}
+              className={`flex aspect-square flex-col items-center justify-center rounded-full text-[15px] font-medium transition ${date === today ? "font-semibold underline decoration-accent decoration-2 underline-offset-4" : ""} ${future ? "opacity-35" : "active:bg-surface2"}`}
             >
               <span>{i + 1}</span>
               <span className="mt-0.5 flex gap-1" aria-label={`${d?.write_done ? "wrote" : ""} ${d?.read_done ? "read" : ""}`}>

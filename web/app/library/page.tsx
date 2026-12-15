@@ -89,12 +89,12 @@ function BookCard({ book }: { book: Book }) {
 
   const pct = book.total_pages ? Math.min(100, (100 * book.current_page) / book.total_pages) : null;
   return (
-    <li className="card space-y-4">
+    <li className="space-y-4 py-4">
       <div className="flex items-center gap-4">
         <BookCover title={book.title} size="lg" />
         <button className="min-w-0 flex-1 space-y-2 text-left" onClick={() => setEditing((e) => !e)} aria-expanded={editing}>
           <div>
-            <p className="font-semibold leading-snug">{book.title}</p>
+            <p className="font-serif text-[19px] leading-snug">{book.title}</p>
             <p className="text-sm text-ink2">
               {book.author ?? "Unknown author"}
               {book.status === "finished" && book.finished ? ` · finished ${prettyDate(book.finished)}` : ""}
@@ -111,7 +111,7 @@ function BookCard({ book }: { book: Book }) {
           {pct === null && book.status === "reading" && <p className="tabular text-xs text-muted">Page {book.current_page}</p>}
         </button>
         {book.status !== "finished" && (
-          <button className="chip shrink-0 bg-[color-mix(in_srgb,var(--read)_14%,transparent)] px-3 py-1.5 font-semibold text-read" onClick={() => setLogOpen(true)}>
+          <button className="shrink-0 text-[15px] font-medium text-accent" onClick={() => setLogOpen(true)}>
             Log
           </button>
         )}
@@ -148,10 +148,8 @@ function LibraryView() {
     <div className="space-y-6">
       <PageTitle
         right={
-          <button className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-ink shadow-[var(--shadow)]" onClick={() => setAdding(true)} aria-label="Add book">
-            <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-              <path d="M9 3v12M3 9h12" />
-            </svg>
+          <button className="mb-1 text-[17px] font-medium text-accent" onClick={() => setAdding(true)}>
+            Add book
           </button>
         }
       >
@@ -161,8 +159,8 @@ function LibraryView() {
       {!data ? (
         <Loading />
       ) : data.books.length === 0 ? (
-        <div className="card flex flex-col items-center gap-3 py-10 text-center">
-          <p className="font-semibold">No books yet</p>
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          <p className="font-serif text-[22px]">An empty shelf.</p>
           <p className="max-w-xs text-sm text-ink2">Add the paper book you&apos;re reading, then log pages from Today.</p>
           <button className="btn-primary mt-1" onClick={() => setAdding(true)}>
             Add a book
@@ -174,8 +172,8 @@ function LibraryView() {
           if (!books.length) return null;
           return (
             <section key={g.status} className="space-y-2">
-              <h2 className="label px-1">{g.label}</h2>
-              <ul className="space-y-3">
+              <h2 className="label">{g.label}</h2>
+              <ul className="divide-y divide-[var(--gridline)] border-y border-[var(--gridline)]">
                 {books.map((b) => (
                   <BookCard key={b.id} book={b} />
                 ))}
