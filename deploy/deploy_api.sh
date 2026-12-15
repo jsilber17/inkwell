@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Build and deploy the API as Cloud Run service `inkwell-api`.
+#
+#   PROJECT_ID=inkwell-coach ALLOWED_EMAILS=you@gmail.com ./deploy/deploy_api.sh
+#   (ALLOWED_EMAILS can be left out once the service exists; it keeps its list.)
+#
+# The service is public at the network level (Firebase Hosting forwards /api/**
+# to it); every /api request is checked for a Firebase ID token whose email is
+# in ALLOWED_EMAILS.
+set -euo pipefail
+
+PROJECT_ID="${PROJECT_ID:?Set PROJECT_ID}"
+REGION="${REGION:-us-central1}"
+REPO="${REPO:-inkwell}"
+SERVICE="${SERVICE:-inkwell-api}"
+TIME_ZONE="${TIME_ZONE:-America/Denver}"
+if [ -z "${ALLOWED_EMAILS:-}" ]; then
+  ALLOWED_EMAILS="$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT_ID" --format=json 2>/dev/null \
+    | python3 -c 'import json,sys; env=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env",[]); print(next((e.get("value","") for e in env if e["name"]=="ALLOWED_EMAILS"),""))' || true)"
+fi
+: "${ALLOWED_EMAILS:?Set ALLOWED_EMAILS to the Google account(s) allowed to use the app}"
+IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/api:latest"
+API_SA="inkwell-api@${PROJECT_ID}.iam.gserviceaccount.com"
+
+cd "$(dirname "$0")/.."
+gcloud config set project "$PROJECT_ID" >/dev/null
+
+echo "Building $IMAGE"
+gcloud builds submit --config=deploy/cloudbuild-api.yaml --substitutions="_IMAGE=${IMAGE}" .
+
+SECRET_FLAGS=()
+if gcloud secrets describe anthropic-api-key --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud secrets add-iam-policy-binding anthropic-api-key --project="$PROJECT_ID" \
+    --member="serviceAccount:$API_SA" --role=roles/secretmanager.secretAccessor >/dev/null
+  SECRET_FLAGS=(--set-secrets=ANTHROPIC_API_KEY=anthropic-api-key:latest)
+else
+  echo "No anthropic-api-key secret: deploying without the tutor (built-in prompts only)"
+fi
+
+echo "Deploying $SERVICE"
+gcloud run deploy "$SERVICE" \
+  ${SECRET_FLAGS[@]+"${SECRET_FLAGS[@]}"} \
+  --image="$IMAGE" \
+  --region="$REGION" \
+  --service-account="$API_SA" \
+  --allow-unauthenticated \
+  --min-instances=0 \
+  --max-instances=2 \
+  --memory=512Mi \
+  --timeout=300 \
+  --set-env-vars="^|^ALLOWED_EMAILS=${ALLOWED_EMAILS}|GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|TZ_NAME=${TIME_ZONE}"
