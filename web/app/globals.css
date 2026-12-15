@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Paper and ink. Fonts are system fonts: nothing loads from third parties. */
+:root {
+  color-scheme: light;
+  --page: #f6f3ec;
+  --surface-1: #fbf9f4;
+  --surface-2: #ece7dc;
+  --text-primary: #1b1a17;
+  --text-secondary: #4d4a43;
+  --text-muted: #6f6b62;
+  --gridline: #ddd7ca;
+  --border: rgba(27, 26, 23, 0.1);
+  --accent: #8c2f39;
+  --accent-ink: #fbf9f4;
+  --read: #2f6f73;
+  --good: #2f6b2f;
+  --bad: #a3322f;
+  --ins: rgba(47, 140, 70, 0.18);
+  --del: rgba(196, 50, 47, 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #121110;
+    --surface-1: #1b1a18;
+    --surface-2: #26241f;
+    --text-primary: #ece7dc;
+    --text-secondary: #c2bcae;
+    --text-muted: #9a9487;
+    --gridline: #2e2b26;
+    --border: rgba(255, 255, 255, 0.09);
+    --accent: #d0646f;
+    --accent-ink: #121110;
+    --read: #5fa8a8;
+    --good: #6cbf6c;
+    --bad: #e0716b;
+    --ins: rgba(108, 191, 108, 0.22);
+    --del: rgba(224, 113, 107, 0.22);
+  }
+}
+
+html,
+body {
+  background: var(--page);
+  color: var(--text-primary);
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card {
+  @apply rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)];
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.input {
+  @apply w-full rounded-xl bg-surface2 px-3 py-2.5 text-base text-ink outline-none ring-accent focus:ring-2;
+}
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50;
+}
+.btn-primary {
+  @apply btn bg-accent text-accent-ink;
+}
+.btn-ghost {
+  @apply btn bg-surface2 text-ink;
+}
+.chip {
+  @apply inline-flex items-center rounded-full bg-surface2 px-2.5 py-0.5 text-xs font-medium text-ink2;
+}
+.label {
+  @apply text-xs font-semibold uppercase tracking-wide text-muted;
+}
+.prose-piece {
+  @apply whitespace-pre-wrap font-serif text-[1.1rem] leading-relaxed text-ink;
+}
