@@ -10,6 +10,8 @@
 # billing (usage stays tiny, but Cloud Run needs billing on):
 #   gcloud billing projects link "$PROJECT_ID" --billing-account=XXXXXX-XXXXXX-XXXXXX
 set -euo pipefail
+# gcloud prompts are hidden behind >/dev/null here and would hang the script.
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 
 PROJECT_ID="${PROJECT_ID:-inkwell-coach}"
 REGION="${REGION:-us-central1}"

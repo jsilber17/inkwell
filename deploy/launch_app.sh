@@ -4,9 +4,12 @@
 #
 #   PROJECT_ID=inkwell-coach ALLOWED_EMAILS=you@gmail.com ./deploy/launch_app.sh
 set -euo pipefail
+# gcloud prompts are hidden behind >/dev/null here and would hang the script.
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 
 PROJECT_ID="${PROJECT_ID:-inkwell-coach}"
 : "${ALLOWED_EMAILS:?Set ALLOWED_EMAILS to the Google account(s) allowed to use the app}"
+case "$ALLOWED_EMAILS" in *you@gmail.com*) echo "Replace you@gmail.com with your real address"; exit 1;; esac
 cd "$(dirname "$0")/.."
 
 if command -v firebase >/dev/null; then fb() { firebase "$@"; }; else fb() { npx -y firebase-tools@15.34.1 "$@"; }; fi
@@ -17,7 +20,11 @@ fb login
 
 echo "== Adding Firebase to $PROJECT_ID"
 if ! fb projects:list --json | json 'r.map(p=>p.projectId).join(" ")' | grep -qw "$PROJECT_ID"; then
-  fb projects:addfirebase "$PROJECT_ID"
+  fb projects:addfirebase "$PROJECT_ID" || {
+    echo "Couldn't add Firebase from here. Add it in the browser instead:"
+    echo "  https://console.firebase.google.com -> Create a project -> pick $PROJECT_ID (Analytics off), then re-run."
+    exit 1
+  }
 fi
 if ! fb hosting:sites:list --project="$PROJECT_ID" --json | json '(r.sites ?? r).map(s=>s.name).join(" ")' | grep -q "sites/$PROJECT_ID"; then
   fb hosting:sites:create "$PROJECT_ID" --project="$PROJECT_ID" || true
