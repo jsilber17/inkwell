@@ -8,6 +8,8 @@
 # to it); every /api request is checked for a Firebase ID token whose email is
 # in ALLOWED_EMAILS.
 set -euo pipefail
+# gcloud prompts are hidden behind >/dev/null here and would hang the script.
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 
 PROJECT_ID="${PROJECT_ID:?Set PROJECT_ID}"
 REGION="${REGION:-us-central1}"
