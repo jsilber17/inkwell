@@ -2,7 +2,8 @@
 # Build and deploy the API as Cloud Run service `inkwell-api`.
 #
 #   PROJECT_ID=inkwell-coach ALLOWED_EMAILS=you@gmail.com ./deploy/deploy_api.sh
-#   (ALLOWED_EMAILS can be left out once the service exists; it keeps its list.)
+#   (ALLOWED_EMAILS can be left out once the service exists; it keeps its list
+#   and any other env vars set on it.)
 #
 # The service is public at the network level (Firebase Hosting forwards /api/**
 # to it); every /api request is checked for a Firebase ID token whose email is
@@ -18,11 +19,13 @@ SERVICE="${SERVICE:-inkwell-api}"
 TIME_ZONE="${TIME_ZONE:-America/Denver}"
 # 1 keeps one server warm so the app opens without a cold start (a few dollars a month).
 MIN_INSTANCES="${MIN_INSTANCES:-0}"
-if [ -z "${ALLOWED_EMAILS:-}" ]; then
-  ALLOWED_EMAILS="$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT_ID" --format=json 2>/dev/null \
-    | python3 -c 'import json,sys; env=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env",[]); print(next((e.get("value","") for e in env if e["name"]=="ALLOWED_EMAILS"),""))' || true)"
+# ALLOWED_EMAILS is only needed the first time: later deploys keep the service's list.
+EXISTS="$(gcloud run services list --region="$REGION" --project="$PROJECT_ID" --filter="metadata.name=$SERVICE" --format='value(metadata.name)')"
+if [ -z "$EXISTS" ]; then
+  : "${ALLOWED_EMAILS:?Set ALLOWED_EMAILS to the Google account(s) allowed to use the app}"
 fi
-: "${ALLOWED_EMAILS:?Set ALLOWED_EMAILS to the Google account(s) allowed to use the app}"
+ENV_VARS="GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|TZ_NAME=${TIME_ZONE}"
+if [ -n "${ALLOWED_EMAILS:-}" ]; then ENV_VARS="ALLOWED_EMAILS=${ALLOWED_EMAILS}|${ENV_VARS}"; fi
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/api:latest"
 API_SA="inkwell-api@${PROJECT_ID}.iam.gserviceaccount.com"
 
@@ -53,4 +56,4 @@ gcloud run deploy "$SERVICE" \
   --max-instances=2 \
   --memory=512Mi \
   --timeout=300 \
-  --set-env-vars="^|^ALLOWED_EMAILS=${ALLOWED_EMAILS}|GOOGLE_CLOUD_PROJECT=${PROJECT_ID}|TZ_NAME=${TIME_ZONE}"
+  --update-env-vars="^|^${ENV_VARS}"
