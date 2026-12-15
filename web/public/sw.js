@@ -1,6 +1,6 @@
-// App-shell service worker: static assets cache-first, pages network-first
-// with an offline fallback, API never cached (always live data).
-const CACHE = "inkwell-v3";
+// App-shell service worker: static assets cache-first, pages stale-while-revalidate,
+// API never cached here (the app keeps its own copy of the last data it showed).
+const CACHE = "inkwell-v4";
 const SHELL = ["/", "/write", "/library", "/progress", "/challenge", "/settings", "/piece", "/edit", "/login", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -36,15 +36,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Pages: serve the cached shell at once and refresh it in the background, so the
+  // app opens instantly; the new version shows on the next open.
   if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
+    const cached = caches.match(url.pathname);
+    const fresh = fetch(event.request)
+      .then((res) => {
+        if (res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(url.pathname, copy));
-          return res;
-        })
-        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/"))),
-    );
+        }
+        return res;
+      })
+      .catch(() => null);
+    event.waitUntil(fresh);
+    event.respondWith(cached.then((hit) => hit || fresh.then((res) => res || caches.match("/"))));
   }
 });

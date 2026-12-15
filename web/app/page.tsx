@@ -30,7 +30,7 @@ function TodayView() {
     (open ? navigator.setAppBadge(open) : navigator.clearAppBadge()).catch(() => {});
   }, [data]);
 
-  if (error) return <ErrorText error={error} />;
+  if (error && !data) return <ErrorText error={error} />;
   if (!data) return <Loading />;
 
   const logWriting = async () => {

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DataProvider } from "@/components/DataProvider";
 import { Nav } from "@/components/Nav";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { AuthProvider } from "@/lib/auth";
@@ -28,8 +29,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen font-sans antialiased">
         <AuthProvider>
+          <DataProvider>
           <Nav />
           <main className="mx-auto max-w-xl px-4 pb-32 pt-[max(1.25rem,env(safe-area-inset-top))] md:max-w-2xl md:px-5 md:pb-16">{children}</main>
+          </DataProvider>
         </AuthProvider>
         <ServiceWorker />
       </body>

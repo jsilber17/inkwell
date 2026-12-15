@@ -32,7 +32,7 @@ function SettingsView() {
     if (data) setForm(data);
   }, [data]);
 
-  if (error) return <ErrorText error={error} />;
+  if (error && !data) return <ErrorText error={error} />;
   if (!data) return <Loading />;
 
   const save = async () => {

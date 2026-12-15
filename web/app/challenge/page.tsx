@@ -194,7 +194,7 @@ function ChallengeView() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
 
-  if (error) return <ErrorText error={error} />;
+  if (error && !data) return <ErrorText error={error} />;
   if (!data) return <Loading />;
 
   const date = selected ?? (data.status === "upcoming" ? data.attempt.start : data.today);

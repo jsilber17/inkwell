@@ -11,7 +11,13 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { draftStore } from "./draft";
+import { clearSavedData } from "./api";
 import { AUTH_DISABLED, firebaseAuth } from "./firebase";
+
+// Set while signed in, so the next launch can show saved screens before Firebase
+// finishes restoring the session (it takes a moment on a cold start).
+const SIGNED_IN = "inkwell-signed-in";
+const wasSignedIn = () => typeof window !== "undefined" && localStorage.getItem(SIGNED_IN) === "1";
 
 type AuthState = {
   user: User | { email: string } | null;
@@ -23,12 +29,27 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthState["user"]>(AUTH_DISABLED ? { email: "local-dev" } : null);
-  const [loading, setLoading] = useState(!AUTH_DISABLED);
+  // Starts "loading" on the server and the first client render alike, so saved data
+  // (read from this device) only appears after hydration.
+  const [user, setUser] = useState<AuthState["user"]>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (AUTH_DISABLED) return;
+    if (AUTH_DISABLED) {
+      setUser({ email: "local-dev" });
+      setLoading(false);
+      return;
+    }
+    if (wasSignedIn()) {
+      setUser((u) => u ?? { email: "" });
+      setLoading(false);
+    }
     return onAuthStateChanged(firebaseAuth(), (u) => {
+      if (u) localStorage.setItem(SIGNED_IN, "1");
+      else {
+        localStorage.removeItem(SIGNED_IN);
+        clearSavedData();
+      }
       setUser(u);
       setLoading(false);
     });
@@ -51,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     await draftStore.clear();
+    localStorage.removeItem(SIGNED_IN);
+    clearSavedData();
     if (!AUTH_DISABLED) await fbSignOut(firebaseAuth());
   };
 
@@ -74,7 +97,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }, [loading, user, pathname, router]);
 
   if (loading || !user) {
-    return <div className="flex min-h-[60vh] items-center justify-center text-muted">Loading…</div>;
+    return <div className="min-h-[60vh]" aria-busy />;
   }
   return <>{children}</>;
 }

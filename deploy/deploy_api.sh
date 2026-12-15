@@ -16,6 +16,8 @@ REGION="${REGION:-us-central1}"
 REPO="${REPO:-inkwell}"
 SERVICE="${SERVICE:-inkwell-api}"
 TIME_ZONE="${TIME_ZONE:-America/Denver}"
+# 1 keeps one server warm so the app opens without a cold start (a few dollars a month).
+MIN_INSTANCES="${MIN_INSTANCES:-0}"
 if [ -z "${ALLOWED_EMAILS:-}" ]; then
   ALLOWED_EMAILS="$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT_ID" --format=json 2>/dev/null \
     | python3 -c 'import json,sys; env=json.load(sys.stdin)["spec"]["template"]["spec"]["containers"][0].get("env",[]); print(next((e.get("value","") for e in env if e["name"]=="ALLOWED_EMAILS"),""))' || true)"
@@ -46,7 +48,8 @@ gcloud run deploy "$SERVICE" \
   --region="$REGION" \
   --service-account="$API_SA" \
   --allow-unauthenticated \
-  --min-instances=0 \
+  --min-instances="$MIN_INSTANCES" \
+  --cpu-boost \
   --max-instances=2 \
   --memory=512Mi \
   --timeout=300 \
