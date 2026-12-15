@@ -42,3 +42,9 @@ export function countWords(text: string): number {
 export function plural(n: number, word: string) {
   return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 }
+
+export function addDays(date: string, n: number): string {
+  const d = fromIso(date);
+  d.setDate(d.getDate() + n);
+  return localDate(d);
+}

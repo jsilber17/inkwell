@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ErrorText, Loading, PageTitle } from "@/components/Bits";
+import { BookCover, ErrorText, Loading, PageTitle, ProgressBar } from "@/components/Bits";
 import { ReadSheet } from "@/components/ReadSheet";
 import { Sheet } from "@/components/Sheet";
 import { RequireAuth } from "@/lib/auth";
@@ -89,28 +89,36 @@ function BookCard({ book }: { book: Book }) {
 
   const pct = book.total_pages ? Math.min(100, (100 * book.current_page) / book.total_pages) : null;
   return (
-    <li className="card space-y-3">
-      <button className="w-full text-left" onClick={() => setEditing((e) => !e)}>
-        <p className="font-semibold">{book.title}</p>
-        <p className="text-sm text-ink2">
-          {book.author ?? "Unknown author"}
-          {book.status === "finished" && book.finished ? ` · finished ${prettyDate(book.finished)}` : ""}
-          {book.status === "reading" ? ` · page ${book.current_page}${book.total_pages ? ` of ${book.total_pages}` : ""}` : ""}
-        </p>
-      </button>
-      {pct !== null && book.status !== "want" && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-surface2">
-          <div className="h-full bg-read" style={{ width: `${pct}%` }} />
-        </div>
-      )}
-      {book.note && !editing && <p className="whitespace-pre-wrap font-serif text-sm text-ink2">{book.note}</p>}
-      {book.status !== "finished" && (
-        <button className="btn-ghost w-full" onClick={() => setLogOpen(true)}>
-          Log pages
+    <li className="space-y-4 py-4">
+      <div className="flex items-center gap-4">
+        <BookCover title={book.title} size="lg" />
+        <button className="min-w-0 flex-1 space-y-2 text-left" onClick={() => setEditing((e) => !e)} aria-expanded={editing}>
+          <div>
+            <p className="font-serif text-[19px] leading-snug">{book.title}</p>
+            <p className="text-sm text-ink2">
+              {book.author ?? "Unknown author"}
+              {book.status === "finished" && book.finished ? ` · finished ${prettyDate(book.finished)}` : ""}
+            </p>
+          </div>
+          {pct !== null && book.status === "reading" && (
+            <div className="space-y-1">
+              <ProgressBar value={book.current_page} max={book.total_pages!} color="var(--read)" />
+              <p className="tabular text-xs text-muted">
+                Page {book.current_page} of {book.total_pages} · {Math.round(pct)}%
+              </p>
+            </div>
+          )}
+          {pct === null && book.status === "reading" && <p className="tabular text-xs text-muted">Page {book.current_page}</p>}
         </button>
-      )}
+        {book.status !== "finished" && (
+          <button className="shrink-0 text-[15px] font-medium text-accent" onClick={() => setLogOpen(true)}>
+            Log
+          </button>
+        )}
+      </div>
+      {book.note && !editing && <p className="whitespace-pre-wrap font-serif text-sm text-ink2">{book.note}</p>}
       {editing && (
-        <div className="space-y-3 border-t border-hairline pt-3">
+        <div className="space-y-3 border-t border-[var(--gridline)] pt-4">
           <textarea className="input min-h-[6rem] font-serif" placeholder="Notes or a quote you want to keep" value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn-ghost w-full" onClick={() => update({ note })}>
             Save note
@@ -137,21 +145,27 @@ function LibraryView() {
   const { data, error } = useApi<{ books: Book[] }>("/api/books");
   const [adding, setAdding] = useState(false);
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageTitle
         right={
-          <button className="btn-primary" onClick={() => setAdding(true)}>
+          <button className="mb-1 text-[17px] font-medium text-accent" onClick={() => setAdding(true)}>
             Add book
           </button>
         }
       >
-        Library
+        Books
       </PageTitle>
       <ErrorText error={error} />
       {!data ? (
         <Loading />
       ) : data.books.length === 0 ? (
-        <p className="py-8 text-center text-muted">Add the paper book you&apos;re reading, then log pages from Today.</p>
+        <div className="flex flex-col items-center gap-3 py-10 text-center">
+          <p className="font-serif text-[22px]">An empty shelf.</p>
+          <p className="max-w-xs text-sm text-ink2">Add the paper book you&apos;re reading, then log pages from Today.</p>
+          <button className="btn-primary mt-1" onClick={() => setAdding(true)}>
+            Add a book
+          </button>
+        </div>
       ) : (
         GROUPS.map((g) => {
           const books = data.books.filter((b) => b.status === g.status);
@@ -159,7 +173,7 @@ function LibraryView() {
           return (
             <section key={g.status} className="space-y-2">
               <h2 className="label">{g.label}</h2>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-[var(--gridline)] border-y border-[var(--gridline)]">
                 {books.map((b) => (
                   <BookCard key={b.id} book={b} />
                 ))}

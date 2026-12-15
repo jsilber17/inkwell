@@ -844,58 +844,142 @@ def stats(_: User, store: StoreDep, period: Literal["week", "month"] = "week", d
     }
 
 
-def challenge_dates(s: dict) -> list[str]:
-    start = s["challenge_start"]
-    return [shift(start, i) for i in range(int(s["challenge_days"]))]
+CHALLENGE_RULES = [
+    {"key": "write", "label": "Write", "auto": "write_done"},
+    {"key": "read", "label": "Read", "auto": "read_done"},
+]
+
+
+def challenge_attempts(store: Store, s: dict) -> list[dict]:
+    """Attempts with the current one last. Before any restart, the start comes from settings."""
+    rec = store.get("meta", "challenge") or {}
+    return rec.get("attempts") or [{"start": s["challenge_start"]}]
+
+
+def challenge_view(store: Store) -> dict:
+    """The whole run, jake77 style: every day from the first attempt to the current
+    attempt's end, each done/missed/today/future (or none between a reset and the
+    restart). A day counts when both goals are met, by logged minutes and pages or by a
+    tick. Nothing resets by itself: a miss marks the attempt broken and you decide."""
+    s = get_settings(store)
+    length = int(s["challenge_days"])
+    attempts = challenge_attempts(store, s)
+    current = attempts[-1]
+    cur_end = shift(current["start"], length - 1)
+    t = today()
+    stored = list_days(store, attempts[0]["start"], cur_end)
+
+    def attempt_for(date: str) -> int | None:
+        for i in range(len(attempts) - 1, -1, -1):
+            a = attempts[i]
+            if a["start"] <= date and (not a.get("ended") or date <= a["ended"]):
+                return i
+        return None
+
+    days, d = [], attempts[0]["start"]
+    while d <= cur_end:
+        v = stored.get(d) or {}
+        ticks = v.get("challenge") or {}
+        rules = {}
+        for r in CHALLENGE_RULES:
+            auto = bool(v.get(r["auto"]))
+            rules[r["key"]] = {"met": auto or ticks.get(r["key"]) is True, "auto": auto, "manual": ticks.get(r["key"]) is True}
+        all_met = all(x["met"] for x in rules.values())
+        i = attempt_for(d)
+        if i is None:
+            status = "none"
+        elif d > t:
+            status = "future"
+        elif d == t:
+            status = "done" if all_met else "today"
+        else:
+            status = "done" if all_met else "missed"
+        days.append({"date": d, "status": status, "rules": rules,
+                     "write_minutes": v.get("write_minutes", 0), "pages": v.get("pages", 0),
+                     "attempt": i + 1 if i is not None else None,
+                     "day_number": (datetime.date.fromisoformat(d) - datetime.date.fromisoformat(attempts[i]["start"])).days + 1
+                     if i is not None else None})
+        d = shift(d, 1)
+
+    n = len(attempts)
+    mine = [x for x in days if x["attempt"] == n]
+    misses = [{"date": x["date"], "rules": [r["label"] for r in CHALLENGE_RULES if not x["rules"][r["key"]]["met"]]}
+              for x in mine if x["status"] == "missed"]
+    if t < current["start"]:
+        status, day_number = "upcoming", 0
+    elif misses:
+        status = "broken"
+        day_number = (datetime.date.fromisoformat(min(t, cur_end)) - datetime.date.fromisoformat(current["start"])).days + 1
+    elif t > cur_end:
+        status, day_number = "complete", length
+    else:
+        status = "active"
+        day_number = (datetime.date.fromisoformat(t) - datetime.date.fromisoformat(current["start"])).days + 1
+    streak = 0
+    for x in reversed([x for x in mine if x["date"] < t]):
+        if x["status"] != "done":
+            break
+        streak += 1
+    if any(x["date"] == t and x["status"] == "done" for x in mine):
+        streak += 1
+    return {
+        "name": f"{length}-day challenge", "length": length, "today": t,
+        "rules": [{"key": r["key"], "label": r["label"]} for r in CHALLENGE_RULES],
+        "goals": {"write_minutes": s["write_minutes"], "pages": s["pages"]},
+        "attempt": {"number": n, "start": current["start"], "end": cur_end},
+        "attempts": attempts, "status": status, "day_number": day_number, "streak": streak,
+        "days_done": sum(1 for x in mine if x["status"] == "done"),
+        "misses": misses, "days": days,
+    }
 
 
 @app.get("/api/challenge")
 def challenge(_: User, store: StoreDep):
-    s = get_settings(store)
-    dates = challenge_dates(s)
-    t = today()
-    days_ = list_days(store, dates[0], dates[-1])
-    grid = []
-    for i, d in enumerate(dates):
-        v = days_.get(d) or {}
-        c = v.get("challenge") or {}
-        grid.append({"day": i + 1, "date": d, "read": c.get("read"), "write": c.get("write"),
-                     "future": d > t})
-    number = (datetime.date.fromisoformat(t) - datetime.date.fromisoformat(dates[0])).days + 1
-    today_day = get_day(store, t)
-    return {
-        "start": dates[0], "length": len(dates), "day_number": number,
-        "in_progress": 1 <= number <= len(dates),
-        "today": {"date": t, "read": today_day["challenge"].get("read"), "write": today_day["challenge"].get("write"),
-                  "suggest": {"write_minutes": today_day["write_minutes"], "pages": today_day["pages"],
-                              "write_done": today_day["write_done"], "read_done": today_day["read_done"]}},
-        "grid": grid,
-        "complete_days": sum(1 for g in grid if g["read"] and g["write"]),
-    }
+    return challenge_view(store)
 
 
 class ChallengeCheckin(Body):
     read: bool | None = None
     write: bool | None = None
-    clear: list[Literal["read", "write"]] = []
 
 
 @app.patch("/api/challenge/days/{date}")
 def challenge_checkin(date: str, body: ChallengeCheckin, _: User, store: StoreDep):
+    """Tick a goal by hand, for days you did it but didn't log it here."""
     date = parse_date(date)
-    s = get_settings(store)
-    dates = challenge_dates(s)
-    if not (dates[0] <= date <= dates[-1]) or date > today():
-        raise HTTPException(422, "That day isn't part of the challenge yet")
+    view = challenge_view(store)
+    day = next((x for x in view["days"] if x["date"] == date), None)
+    if day is None or day["status"] in ("none", "future"):
+        raise HTTPException(422, "That day isn't part of the challenge")
     current = get_day(store, date)["challenge"]
-    if body.read is not None:
-        current["read"] = body.read
-    if body.write is not None:
-        current["write"] = body.write
-    for k in body.clear:
-        current[k] = None
+    for k in ("read", "write"):
+        v = getattr(body, k)
+        if v is not None:
+            current[k] = True if v else None
     store.set("days", date, {"date": date, "challenge": current}, merge=True)
-    return get_day(store, date)
+    return challenge_view(store)
+
+
+class ChallengeReset(Body):
+    start: str
+
+
+@app.post("/api/challenge/reset")
+def challenge_reset(body: ChallengeReset, _: User, store: StoreDep):
+    """End the current attempt the day before `start` and begin a new one on `start`."""
+    start = parse_date(body.start)
+    if start < today() or start > shift(today(), 1):
+        raise HTTPException(422, "Restart today or tomorrow")
+    s = get_settings(store)
+    attempts = [dict(a) for a in challenge_attempts(store, s)]
+    current = attempts[-1]
+    if start < current["start"]:
+        raise HTTPException(422, "A restart can't begin before the current attempt did")
+    if start > current["start"]:
+        current["ended"] = shift(start, -1)
+        attempts.append({"start": start})
+        store.set("meta", "challenge", {"attempts": attempts})
+    return challenge_view(store)
 
 
 # ---------- endpoints: settings, export, delete ----------
@@ -922,6 +1006,9 @@ def update_settings(body: SettingsUpdate, _: User, store: StoreDep):
     fields = body.model_dump(exclude_none=True)
     if "challenge_start" in fields:
         fields["challenge_start"] = parse_date(fields["challenge_start"])
+        # A new start date starts the challenge over from it, dropping earlier restarts.
+        if fields["challenge_start"] != get_settings(store)["challenge_start"]:
+            store.delete("meta", "challenge")
     store.set("meta", "settings", fields, merge=True)
     if {"write_minutes", "pages"} & fields.keys():
         for d in list_days(store, shift(today(), -400), today()):

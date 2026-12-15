@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DataProvider } from "@/components/DataProvider";
 import { Nav } from "@/components/Nav";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { AuthProvider } from "@/lib/auth";
@@ -18,8 +19,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f3ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#121110" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f3f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c0c0d" },
   ],
 };
 
@@ -28,8 +29,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen font-sans antialiased">
         <AuthProvider>
+          <DataProvider>
           <Nav />
-          <main className="mx-auto max-w-3xl px-4 pb-28 pt-[max(1rem,env(safe-area-inset-top))] md:pb-12">{children}</main>
+          <main className="mx-auto max-w-xl px-4 pb-32 pt-[max(1.25rem,env(safe-area-inset-top))] md:max-w-2xl md:px-5 md:pb-16">{children}</main>
+          </DataProvider>
         </AuthProvider>
         <ServiceWorker />
       </body>

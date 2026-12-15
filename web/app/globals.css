@@ -2,44 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Paper and ink. Fonts are system fonts: nothing loads from third parties. */
+/* Editorial notebook: blue-black ink on paper, Apple's own serif (New York) for words
+   that matter and SF for controls. System fonts only: nothing loads from third parties. */
 :root {
   color-scheme: light;
-  --page: #f6f3ec;
-  --surface-1: #fbf9f4;
-  --surface-2: #ece7dc;
-  --text-primary: #1b1a17;
-  --text-secondary: #4d4a43;
-  --text-muted: #6f6b62;
-  --gridline: #ddd7ca;
-  --border: rgba(27, 26, 23, 0.1);
-  --accent: #8c2f39;
-  --accent-ink: #fbf9f4;
-  --read: #2f6f73;
-  --good: #2f6b2f;
-  --bad: #a3322f;
-  --ins: rgba(47, 140, 70, 0.18);
-  --del: rgba(196, 50, 47, 0.16);
+  --page: #f7f6f3;
+  --surface-1: #ffffff;
+  --surface-2: #efeee9;
+  --text-primary: #141414;
+  --text-secondary: #4a4a48;
+  --text-muted: #8a8984;
+  --gridline: #e3e1db;
+  --border: #e3e1db;
+  --accent: #1f4fa8;
+  --accent-ink: #ffffff;
+  --primary: #141414;
+  --primary-ink: #ffffff;
+  --read: #8a5a2b;
+  --good: #1f4fa8;
+  --bad: #c2410c;
+  --ins: rgba(31, 79, 168, 0.14);
+  --del: rgba(194, 65, 12, 0.14);
+  --shadow: none;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #121110;
-    --surface-1: #1b1a18;
-    --surface-2: #26241f;
-    --text-primary: #ece7dc;
-    --text-secondary: #c2bcae;
-    --text-muted: #9a9487;
-    --gridline: #2e2b26;
-    --border: rgba(255, 255, 255, 0.09);
-    --accent: #d0646f;
-    --accent-ink: #121110;
-    --read: #5fa8a8;
-    --good: #6cbf6c;
-    --bad: #e0716b;
-    --ins: rgba(108, 191, 108, 0.22);
-    --del: rgba(224, 113, 107, 0.22);
+    --page: #0f0f10;
+    --surface-1: #171718;
+    --surface-2: #232325;
+    --text-primary: #efeee9;
+    --text-secondary: #b9b8b2;
+    --text-muted: #7d7c77;
+    --gridline: #2a2a2c;
+    --border: #2a2a2c;
+    --accent: #7ea6f2;
+    --accent-ink: #0f0f10;
+    --primary: #efeee9;
+    --primary-ink: #0f0f10;
+    --read: #d6a26a;
+    --good: #7ea6f2;
+    --bad: #f08a5d;
+    --ins: rgba(126, 166, 242, 0.2);
+    --del: rgba(240, 138, 93, 0.2);
+    --shadow: none;
   }
 }
 
@@ -51,32 +58,56 @@ body {
 
 body {
   -webkit-tap-highlight-color: transparent;
+  letter-spacing: -0.006em;
 }
 
 .card {
-  @apply rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)];
+  @apply rounded-xl border border-[var(--border)] bg-surface p-5;
 }
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 .input {
-  @apply w-full rounded-xl bg-surface2 px-3 py-2.5 text-base text-ink outline-none ring-accent focus:ring-2;
+  @apply w-full rounded-lg border border-[var(--border)] bg-surface px-3.5 py-3 text-base text-ink outline-none ring-[var(--text-muted)] transition placeholder:text-muted focus:ring-2;
 }
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50;
+  @apply inline-flex min-h-[44px] select-none items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[15px] font-semibold tracking-[-0.01em] transition duration-150 active:scale-[0.97] disabled:opacity-40;
 }
 .btn-primary {
+  @apply btn bg-primary text-primary-ink;
+}
+.btn-accent {
   @apply btn bg-accent text-accent-ink;
 }
 .btn-ghost {
   @apply btn bg-surface2 text-ink;
 }
-.chip {
-  @apply inline-flex items-center rounded-full bg-surface2 px-2.5 py-0.5 text-xs font-medium text-ink2;
+.btn-plain {
+  @apply btn min-h-0 bg-transparent px-2 py-1 text-accent;
 }
+.chip {
+  @apply inline-flex items-center gap-1 font-serif text-[13px] italic text-ink2;
+}
+/* Section heading: sentence case, sits above a card. */
 .label {
-  @apply text-xs font-semibold uppercase tracking-wide text-muted;
+  @apply font-serif text-[15px] italic text-ink2;
+}
+.rule {
+  @apply border-t border-[var(--gridline)];
 }
 .prose-piece {
   @apply whitespace-pre-wrap font-serif text-[1.1rem] leading-relaxed text-ink;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.animate-sheet { animation: sheet-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.animate-fade { animation: fade-in 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet, .animate-fade { animation: none; }
 }
