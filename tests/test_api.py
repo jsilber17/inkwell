@@ -212,3 +212,13 @@ def test_export_and_delete_all(client):
 
 def test_extra_fields_rejected(client):
     assert client.post("/api/pieces", json={"kind": "free", "hack": 1}).status_code == 422
+
+
+def test_undo_logged_writing(client):
+    client.post("/api/sessions/manual", json={"minutes": 20})
+    client.post("/api/sessions/manual", json={"minutes": 5})
+    r = client.delete("/api/sessions/manual/last").json()
+    assert r["removed_minutes"] == 5 and r["day"]["write_minutes"] == 20 and r["day"]["write_done"]
+    r = client.delete("/api/sessions/manual/last").json()
+    assert r["day"]["write_minutes"] == 0 and not r["day"]["write_done"]
+    assert client.delete("/api/sessions/manual/last").status_code == 404

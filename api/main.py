@@ -423,9 +423,22 @@ def manual_session(body: ManualSession, _: User, store: StoreDep):
         raise HTTPException(422, "Can't log minutes in the future")
     sid = new_id()
     doc = {"date": date, "piece_id": body.piece_id, "started_at": None, "ended_at": None,
-           "minutes": round(body.minutes, 1), "words_added": body.words or 0, "manual": True, "finished": True}
+           "minutes": round(body.minutes, 1), "words_added": body.words or 0, "manual": True, "finished": True,
+           "created_at": now().isoformat()}
     store.set("sessions", sid, doc)
     return {"session": {**doc, "id": sid}, "day": recompute_day(store, date)}
+
+
+@app.delete("/api/sessions/manual/last")
+def undo_manual_session(_: User, store: StoreDep, date: str | None = None):
+    """Undo the most recent logged-by-hand writing on a day (today by default)."""
+    date = parse_date(date) if date else today()
+    manual = [x for x in store.list("sessions", where=[("date", "==", date)]) if x.get("manual")]
+    if not manual:
+        raise HTTPException(404, "Nothing logged by hand on that day")
+    last = max(manual, key=lambda x: x.get("created_at") or "")
+    store.delete("sessions", last["id"])
+    return {"removed_minutes": last.get("minutes", 0), "day": recompute_day(store, date)}
 
 
 # ---------- endpoints: tutor ----------
