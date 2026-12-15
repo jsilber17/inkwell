@@ -1,8 +1,8 @@
 name: Deploy
 
-# Every merge to master deploys the API and the web app, once the one-time
-# setup is done (./deploy/setup_github_deploy.sh sets up keyless auth and tells
-# you which two repository variables to add). Until then this job is skipped.
+# Every merge to master deploys the API and the web app. Needs the one-time keyless
+# auth setup (./deploy/setup_github_deploy.sh in Cloud Shell). The project and
+# provider below are inkwell-coach's; repository variables override them.
 on:
   push:
     branches: [master]
@@ -18,11 +18,11 @@ permissions:
 
 jobs:
   deploy:
-    if: vars.GCP_PROJECT_ID != '' && vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'inkwell-coach' }}
+      WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER || 'projects/912844477395/locations/global/workloadIdentityPools/github/providers/github' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,8 +32,8 @@ jobs:
       - run: pytest -q
       - uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: github-deployer@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: github-deployer@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@v2
       - uses: actions/setup-node@v4
         with:
