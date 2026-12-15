@@ -43,6 +43,19 @@ function TodayView() {
     }
   };
 
+  const logWriting = async () => {
+    setBusy("log");
+    setActionError(null);
+    try {
+      await post("/api/sessions/manual", { minutes: data.goals.write_minutes });
+      refreshAll("/api/today", "/api/days", "/api/stats", "/api/challenge");
+    } catch (e) {
+      setActionError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const regenerate = async () => {
     setBusy("regen");
     setActionError(null);
@@ -78,6 +91,25 @@ function TodayView() {
         <Ring value={day.pages} goal={goals.pages} label="Pages read" unit="pages" color="var(--read)" />
       </section>
 
+      <section className="card space-y-3">
+        <p className="label">Writing</p>
+        {day.write_done ? (
+          <p className="font-serif text-xl">Done for today · {plural(Math.round(day.write_minutes), "minute")}</p>
+        ) : (
+          <p className="text-ink2">Write wherever you like, then tap to log it.</p>
+        )}
+        <div className="flex gap-2">
+          {!day.write_done && (
+            <button className="btn-primary flex-1 py-3 text-base" disabled={!!busy} onClick={logWriting}>
+              {busy === "log" ? "Logging…" : `I wrote today (${goals.write_minutes} min)`}
+            </button>
+          )}
+          <button className={day.write_done ? "btn-ghost flex-1 py-3" : "btn-ghost"} onClick={() => setPaper(true)}>
+            {day.write_done ? "Add more minutes" : "Other amount"}
+          </button>
+        </div>
+      </section>
+
       <ErrorText error={actionError} />
 
       <section className="card space-y-3">
@@ -98,20 +130,11 @@ function TodayView() {
             </div>
           </dl>
         )}
-        <div className="flex gap-2">
-          <button
-            className="btn-primary flex-1 py-3 text-base"
-            disabled={!!busy}
-            onClick={() => go("prompt", () => startWriting({ kind: "prompt", prompt_id: data.date, existing: data.pieces_today }))}
-          >
-            {busy === "prompt" ? "Opening…" : data.pieces_today.some((p) => p.prompt_id === data.date) ? "Keep writing" : "Start writing"}
+        {prompt.regenerations_left > 0 && (
+          <button className="btn-ghost" disabled={!!busy} onClick={regenerate} title={`${prompt.regenerations_left} left today`}>
+            {busy === "regen" ? "…" : "New prompt"}
           </button>
-          {prompt.regenerations_left > 0 && (
-            <button className="btn-ghost" disabled={!!busy} onClick={regenerate} title={`${prompt.regenerations_left} left today`}>
-              {busy === "regen" ? "…" : "New prompt"}
-            </button>
-          )}
-        </div>
+        )}
       </section>
 
       {exercise && (
@@ -134,13 +157,6 @@ function TodayView() {
               <dd className="inline">{exercise.criterion}</dd>
             </div>
           </dl>
-          <button
-            className="btn-ghost w-full py-3"
-            disabled={!!busy}
-            onClick={() => go("exercise", () => startWriting({ kind: "exercise", exercise_id: exercise.id, existing: data.pieces_today }))}
-          >
-            {busy === "exercise" ? "Opening…" : "Start exercise"}
-          </button>
         </section>
       )}
 
@@ -172,31 +188,6 @@ function TodayView() {
         )}
       </section>
 
-      <section className="space-y-2">
-        <div className="flex gap-2">
-          <button className="btn-ghost flex-1" disabled={!!busy} onClick={() => go("free", () => startWriting({ kind: "free" }))}>
-            Free write
-          </button>
-          <button className="btn-ghost flex-1" onClick={() => setPaper(true)}>
-            Log paper minutes
-          </button>
-        </div>
-        {data.pieces_today.length > 0 && (
-          <ul className="card divide-y divide-hairline p-0">
-            {data.pieces_today.map((p) => (
-              <li key={p.id}>
-                <Link href={`/piece?id=${p.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <span className="truncate">{p.title}</span>
-                  <span className="shrink-0 text-sm text-muted">
-                    {KIND_LABEL[p.kind]} · {plural(p.words, "word")}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       <PaperSheet open={paper} onClose={() => setPaper(false)} />
     </div>
   );
@@ -216,9 +207,9 @@ function PaperSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     }
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Writing on paper">
+    <Sheet open={open} onClose={onClose} title="Log writing">
       <div className="space-y-4">
-        <p className="text-ink2">Minutes you wrote away from the app today count toward your goal.</p>
+        <p className="text-ink2">How many minutes did you write today?</p>
         <input className="input text-center text-2xl" inputMode="numeric" placeholder="Minutes" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ""))} />
         <ErrorText error={error} />
         <button className="btn-primary w-full" disabled={!minutes || Number(minutes) <= 0} onClick={save}>

@@ -153,14 +153,32 @@ def test_tutor_word_limit_and_spend_cap(client, store, monkeypatch):
     assert client.post(f"/api/pieces/{p2['id']}/tutor", json={"mode": "critique", "tone": "gentle"}).status_code == 429
 
 
-def test_challenge_checkins(client):
+def test_challenge_days_ticks_and_reset(client):
     c = client.get("/api/challenge").json()
-    assert c["start"] == "2026-12-07" and c["day_number"] == 9 and len(c["grid"]) == 77
-    r = client.patch(f"/api/challenge/days/{TODAY}", json={"read": True, "write": False}).json()
-    assert r["challenge"] == {"read": True, "write": False}
+    assert c["attempt"]["start"] == "2026-12-07" and c["day_number"] == 9 and c["status"] == "broken"
+    days = {d["date"]: d for d in c["days"]}
+    assert days["2026-12-07"]["status"] == "missed" and days[TODAY]["status"] == "today"
+    assert days["2026-12-20"]["status"] == "future" and len(c["days"]) == 77
+
+    # Logged minutes count automatically; reading is ticked by hand.
+    client.post("/api/sessions/manual", json={"minutes": 20})
+    c = client.patch(f"/api/challenge/days/{TODAY}", json={"read": True}).json()
+    today_ = next(d for d in c["days"] if d["date"] == TODAY)
+    assert today_["status"] == "done" and today_["rules"]["write"]["auto"] and today_["rules"]["read"]["manual"]
     assert client.patch("/api/challenge/days/2026-12-20", json={"read": True}).status_code == 422
+
+    # Restart today: earlier days stay on the calendar under attempt 1.
+    assert client.post("/api/challenge/reset", json={"start": "2026-12-01"}).status_code == 422
+    c = client.post("/api/challenge/reset", json={"start": TODAY}).json()
+    assert c["attempt"] == {"number": 2, "start": TODAY, "end": "2027-03-01"}
+    assert c["status"] == "active" and c["day_number"] == 1 and c["streak"] == 1 and c["misses"] == []
+    first = next(d for d in c["days"] if d["date"] == "2026-12-07")
+    assert first["attempt"] == 1 and first["status"] == "missed"
+
+    # Changing the start date in settings starts over from it.
+    client.patch("/api/settings", json={"challenge_start": "2026-12-15"})
     c = client.get("/api/challenge").json()
-    assert c["grid"][8]["read"] is True and c["today"]["write"] is False
+    assert c["attempt"]["number"] == 1 and c["attempt"]["start"] == "2026-12-15"
 
 
 def test_streaks_skip_rest_day(client, store):
