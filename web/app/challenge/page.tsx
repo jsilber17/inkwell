@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ErrorText, Loading } from "@/components/Bits";
+import { ErrorText, Loading, PageTitle } from "@/components/Bits";
 import { Sheet } from "@/components/Sheet";
 import { RequireAuth } from "@/lib/auth";
 import { patch, post, refreshAll, useApi } from "@/lib/api";
@@ -64,7 +64,7 @@ function Checklist({ data, day, onChange }: { data: Challenge; day: Day; onChang
 
   const done = data.rules.filter((r) => day.rules[r.key].met).length;
   return (
-    <section className="card space-y-2">
+    <section className="card space-y-3">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-semibold">
           {day.date === data.today ? "Today" : prettyDate(day.date, { weekday: "short", month: "short", day: "numeric" })}
@@ -83,7 +83,7 @@ function Checklist({ data, day, onChange }: { data: Challenge; day: Day; onChang
           return (
             <li key={rule.key}>
               <button
-                className="flex w-full items-center gap-3 rounded-xl bg-surface2 px-3 py-2.5 text-left disabled:opacity-70"
+                className="flex w-full items-center gap-3 rounded-2xl bg-surface2 px-4 py-3 text-left transition active:scale-[0.99] disabled:active:scale-100"
                 onClick={() => toggle(rule.key)}
                 disabled={locked}
                 aria-pressed={r.met}
@@ -91,7 +91,7 @@ function Checklist({ data, day, onChange }: { data: Challenge; day: Day; onChang
                 <span
                   aria-hidden
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
-                    r.met ? "border-good bg-good text-white" : "border-hairline"
+                    r.met ? "border-good bg-good text-white" : "border-[var(--gridline)] bg-surface"
                   }`}
                 >
                   {r.met ? "✓" : ""}
@@ -122,12 +122,12 @@ function Calendar({ data, selected, onSelect }: { data: Challenge; selected: str
 
   return (
     <section className="card">
-      <div className="mb-2 flex items-center justify-between">
-        <button className="btn-ghost px-3 py-1" onClick={() => setMonth(months[idx - 1])} disabled={idx <= 0} aria-label="Previous month">
+      <div className="mb-4 flex items-center justify-between">
+        <button className="flex h-9 w-9 items-center justify-center rounded-full bg-surface2 text-ink2 disabled:opacity-30" onClick={() => setMonth(months[idx - 1])} disabled={idx <= 0} aria-label="Previous month">
           ‹
         </button>
-        <h2 className="font-semibold">{prettyDate(first, { month: "long", year: "numeric" })}</h2>
-        <button className="btn-ghost px-3 py-1" onClick={() => setMonth(months[idx + 1])} disabled={idx >= months.length - 1} aria-label="Next month">
+        <h2 className="font-display text-[17px] font-bold">{prettyDate(first, { month: "long", year: "numeric" })}</h2>
+        <button className="flex h-9 w-9 items-center justify-center rounded-full bg-surface2 text-ink2 disabled:opacity-30" onClick={() => setMonth(months[idx + 1])} disabled={idx >= months.length - 1} aria-label="Next month">
           ›
         </button>
       </div>
@@ -148,27 +148,27 @@ function Calendar({ data, selected, onSelect }: { data: Challenge; selected: str
               key={date}
               onClick={() => d && onSelect(date)}
               disabled={!inChallenge}
-              className={`tabular relative flex aspect-square items-center justify-center rounded-lg text-sm ${
-                date === selected ? "ring-2 ring-accent" : ""
-              } ${date === data.today && !bg ? "font-bold text-accent" : ""} ${!bg && inChallenge ? "bg-surface2" : ""} ${!inChallenge ? "text-muted" : ""}`}
+              className={`tabular relative mx-auto flex aspect-square w-full max-w-[44px] items-center justify-center rounded-full text-[15px] font-medium transition ${
+                date === selected ? "ring-2 ring-ink ring-offset-2 ring-offset-[var(--surface-1)]" : ""
+              } ${date === data.today && !bg ? "font-bold text-accent" : ""} ${!bg && inChallenge && date <= data.today ? "bg-surface2" : ""} ${!inChallenge ? "text-muted" : ""}`}
               style={bg ? { background: bg, color: "#fff" } : undefined}
               aria-label={`${prettyDate(date)}${d ? `: ${d.status}` : ""}`}
             >
               {Number(date.slice(8))}
-              {restart && <span className="absolute bottom-0.5 text-[9px] leading-none">restart</span>}
+              {restart && <span className="absolute -top-0.5 right-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-[var(--surface-1)]" title="Restart" />}
             </button>
           );
         })}
       </div>
-      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink2">
+      <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink2">
         <span>
-          <span aria-hidden className="text-good">■</span> Both done
+          <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full bg-good" />Both done
         </span>
         <span>
-          <span aria-hidden className="text-bad">■</span> Missed
+          <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full bg-bad" />Missed
         </span>
         <span>
-          <span aria-hidden className="text-muted">■</span> To come
+          <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full bg-accent" />Restart
         </span>
       </p>
     </section>
@@ -204,43 +204,64 @@ function ChallengeView() {
   };
 
   return (
-    <div className="space-y-4">
-      <header>
-        <h1 className="font-serif text-3xl font-semibold">{data.name}</h1>
-        <p className="text-sm text-ink2">
-          {data.status === "upcoming"
-            ? `Starts ${prettyDate(data.attempt.start)}`
-            : data.status === "complete"
-              ? `Finished ${prettyDate(data.attempt.end)}`
-              : `Day ${data.day_number} of ${data.length}`}
-          {data.attempt.number > 1 ? ` · attempt ${data.attempt.number}` : ""}
-          {data.streak > 0 ? ` · ${plural(data.streak, "day")} in a row` : ""}
-        </p>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface2">
-          <div className="h-full rounded-full bg-accent" style={{ width: `${(data.days_done / data.length) * 100}%` }} />
+    <div className="space-y-5">
+      <PageTitle eyebrow={data.attempt.number > 1 ? `Attempt ${data.attempt.number}` : undefined}>{data.name}</PageTitle>
+
+      <section className="card flex items-center gap-5">
+        <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
+          <svg width="96" height="96" viewBox="0 0 96 96" className="-rotate-90" aria-hidden>
+            <circle cx="48" cy="48" r="42" fill="none" stroke="var(--surface-2)" strokeWidth="9" />
+            <circle
+              cx="48" cy="48" r="42" fill="none" stroke={data.status === "broken" ? "var(--bad)" : "var(--accent)"} strokeWidth="9" strokeLinecap="round"
+              strokeDasharray={`${(data.days_done / data.length) * 263.9} 263.9`}
+              opacity={data.days_done ? 1 : 0}
+              className="transition-[stroke-dasharray] duration-700"
+            />
+          </svg>
+          <div className="absolute text-center">
+            <p className="tabular font-display text-2xl font-bold leading-none">{data.days_done}</p>
+            <p className="text-[11px] text-muted">of {data.length}</p>
+          </div>
         </div>
-        <p className="mt-1 text-xs text-ink2">
-          {data.days_done} of {data.length} days done · ends {prettyDate(data.attempt.end)}
-        </p>
-      </header>
+        <dl className="grid flex-1 grid-cols-2 gap-x-3 gap-y-3">
+          <div>
+            <dt className="text-xs text-muted">Day</dt>
+            <dd className="tabular font-display text-xl font-bold">{data.status === "upcoming" ? "—" : data.day_number}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">In a row</dt>
+            <dd className="tabular font-display text-xl font-bold">{data.streak}</dd>
+          </div>
+          <div className="col-span-2">
+            <dt className="text-xs text-muted">{data.status === "upcoming" ? "Starts" : data.status === "complete" ? "Finished" : "Ends"}</dt>
+            <dd className="font-semibold">
+              {prettyDate(data.status === "upcoming" ? data.attempt.start : data.attempt.end, { weekday: "short", month: "short", day: "numeric" })}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
       {data.status === "broken" && (
-        <section className="card space-y-2 text-sm ring-2 ring-bad">
-          <h2 className="font-semibold">Missed</h2>
-          <ul className="space-y-0.5 text-ink2">
-            {data.misses.map((m) => (
-              <li key={m.date}>
-                {prettyDate(m.date, { weekday: "short", month: "short", day: "numeric" })}: {m.rules.join(", ")}
-              </li>
-            ))}
-          </ul>
-          <p className="text-ink2">Restart at day 1, or tap the day on the calendar if you did it but didn&apos;t log it.</p>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-ghost px-3 py-1.5" onClick={() => reset(data.today)} disabled={busy}>
+        <section className="card space-y-4 bg-[color-mix(in_srgb,var(--bad)_8%,var(--surface-1))]">
+          <div className="flex gap-3">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-bad text-sm font-bold text-white" aria-hidden>
+              !
+            </span>
+            <div>
+              <h2 className="font-semibold">
+                {data.misses.length === 1
+                  ? `Missed ${prettyDate(data.misses[0].date, { weekday: "long" })}`
+                  : `Missed ${data.misses.length} days since ${prettyDate(data.misses[0].date)}`}
+              </h2>
+              <p className="mt-0.5 text-sm text-ink2">Start again at day 1, or tap a red day if you did it and just didn&apos;t log it.</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn-primary" onClick={() => reset(data.today)} disabled={busy}>
               Restart today
             </button>
-            <button className="btn-ghost px-3 py-1.5" onClick={() => reset(tomorrow)} disabled={busy}>
-              Restart tomorrow
+            <button className="btn-ghost bg-surface" onClick={() => reset(tomorrow)} disabled={busy}>
+              Tomorrow
             </button>
           </div>
         </section>
@@ -251,7 +272,7 @@ function ChallengeView() {
       <Calendar data={data} selected={day.date} onSelect={setSelected} />
 
       {data.status !== "broken" && data.status !== "upcoming" && (
-        <button className="btn-ghost w-full text-sm" onClick={() => setConfirming(true)}>
+        <button className="btn-plain mx-auto block text-sm text-muted" onClick={() => setConfirming(true)}>
           Restart challenge
         </button>
       )}

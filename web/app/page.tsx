@@ -3,24 +3,60 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ErrorText, Loading } from "@/components/Bits";
+import { BookCover, ErrorText, Loading, ProgressBar, Section } from "@/components/Bits";
 import { ReadSheet } from "@/components/ReadSheet";
-import { Ring } from "@/components/Ring";
 import { Sheet } from "@/components/Sheet";
 import { RequireAuth } from "@/lib/auth";
 import { post, refreshAll, useApi } from "@/lib/api";
-import { KIND_LABEL, longDate, plural } from "@/lib/format";
-import { startWriting } from "@/lib/start";
+import { longDate, plural } from "@/lib/format";
 import type { Today } from "@/lib/types";
+
+type ChallengeBrief = { name: string; status: string; day_number: number; length: number; streak: number; days_done: number; attempt: { number: number } };
+
+const REFRESH = ["/api/today", "/api/days", "/api/stats", "/api/challenge"];
+
+function Check({ done }: { done: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex h-6 w-6 items-center justify-center rounded-full transition ${done ? "bg-good text-white" : "border-[1.5px] border-[var(--gridline)] bg-surface2"}`}
+    >
+      {done && (
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2.5 6.2 5 8.5l4.5-5" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+function GoalTile({
+  title, value, goal, unit, color, done, onClick,
+}: { title: string; value: number; goal: number; unit: string; color: string; done: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="card flex flex-col gap-3 p-4 text-left transition active:scale-[0.98]">
+      <div className="flex w-full items-center justify-between">
+        <span className="text-[15px] font-semibold">{title}</span>
+        <Check done={done} />
+      </div>
+      <p className="tabular font-display text-[28px] font-bold leading-none tracking-[-0.02em]">
+        {Math.floor(value)}
+        <span className="ml-1 text-[15px] font-medium tracking-normal text-muted">/ {goal} {unit}</span>
+      </p>
+      <ProgressBar value={value} max={goal} color={done ? "var(--good)" : color} />
+    </button>
+  );
+}
 
 function TodayView() {
   const router = useRouter();
   const { data, error, mutate } = useApi<Today>("/api/today");
+  const { data: challenge } = useApi<ChallengeBrief>("/api/challenge");
   const [reading, setReading] = useState(false);
-  const [paper, setPaper] = useState(false);
+  const [logSheet, setLogSheet] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
-  const [showInstructions, setShowInstructions] = useState(false);
+  const [showExercise, setShowExercise] = useState(false);
 
   // App-icon badge: how many daily goals are still open (installed app only).
   useEffect(() => {
@@ -32,23 +68,13 @@ function TodayView() {
   if (error) return <ErrorText error={error} />;
   if (!data) return <Loading />;
 
-  const go = async (key: string, fn: () => Promise<string>) => {
-    setBusy(key);
-    setActionError(null);
-    try {
-      router.push(await fn());
-    } catch (e) {
-      setActionError(e);
-      setBusy(null);
-    }
-  };
-
   const logWriting = async () => {
     setBusy("log");
     setActionError(null);
     try {
       await post("/api/sessions/manual", { minutes: data.goals.write_minutes });
-      refreshAll("/api/today", "/api/days", "/api/stats", "/api/challenge");
+      if ("vibrate" in navigator) navigator.vibrate?.(10);
+      refreshAll(...REFRESH);
     } catch (e) {
       setActionError(e);
     } finally {
@@ -70,151 +96,217 @@ function TodayView() {
   };
 
   const { day, goals, prompt, exercise, book } = data;
+  const allDone = day.write_done && day.read_done;
 
   return (
-    <div className="space-y-5">
-      <header className="flex items-start justify-between">
+    <div className="space-y-7">
+      <header className="flex items-end justify-between gap-3 pt-2">
         <div>
-          <p className="text-sm text-muted">{longDate(data.date)}</p>
-          <h1 className="font-serif text-3xl font-semibold">Today</h1>
+          <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted">{longDate(data.date)}</p>
+          <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-0.025em]">{allDone ? "All done today" : "Today"}</h1>
         </div>
-        <Link href="/settings" aria-label="Settings" className="btn-ghost p-2.5">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" />
+        <Link href="/settings" aria-label="Settings" className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink2 shadow-[var(--shadow)]">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+            <circle cx="16" cy="7" r="2" />
+            <circle cx="10" cy="17" r="2" />
           </svg>
         </Link>
       </header>
 
-      <section className="card flex items-center justify-around">
-        <Ring value={day.write_minutes} goal={goals.write_minutes} label="Minutes written" unit="minutes" color="var(--accent)" />
-        <Ring value={day.pages} goal={goals.pages} label="Pages read" unit="pages" color="var(--read)" />
-      </section>
-
-      <section className="card space-y-3">
-        <p className="label">Writing</p>
-        {day.write_done ? (
-          <p className="font-serif text-xl">Done for today · {plural(Math.round(day.write_minutes), "minute")}</p>
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <GoalTile title="Write" value={day.write_minutes} goal={goals.write_minutes} unit="min" color="var(--accent)" done={day.write_done} onClick={() => setLogSheet(true)} />
+          <GoalTile
+            title="Read"
+            value={day.pages}
+            goal={goals.pages}
+            unit="pages"
+            color="var(--read)"
+            done={day.read_done}
+            onClick={() => (book ? setReading(true) : router.push("/library"))}
+          />
+        </div>
+        {!day.write_done ? (
+          <button className="btn-primary h-14 w-full rounded-[18px] text-base" disabled={!!busy} onClick={logWriting}>
+            {busy === "log" ? (
+              "Logging…"
+            ) : (
+              <>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M5 12.5 10 17l9-10" />
+                </svg>
+                I wrote today
+              </>
+            )}
+          </button>
         ) : (
-          <p className="text-ink2">Write wherever you like, then tap to log it.</p>
-        )}
-        <div className="flex gap-2">
-          {!day.write_done && (
-            <button className="btn-primary flex-1 py-3 text-base" disabled={!!busy} onClick={logWriting}>
-              {busy === "log" ? "Logging…" : `I wrote today (${goals.write_minutes} min)`}
+          <p className="px-1 text-center text-sm text-ink2">
+            {plural(Math.round(day.write_minutes), "minute")} of writing logged.{" "}
+            <button className="font-semibold text-accent" onClick={() => setLogSheet(true)}>
+              Add more
             </button>
-          )}
-          <button className={day.write_done ? "btn-ghost flex-1 py-3" : "btn-ghost"} onClick={() => setPaper(true)}>
-            {day.write_done ? "Add more minutes" : "Other amount"}
-          </button>
-        </div>
-      </section>
-
-      <ErrorText error={actionError} />
-
-      <section className="card space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="label">{data.rest_day ? "Rest day · free write" : "Today's prompt"}</p>
-          {prompt.skill_label && <span className="chip">{prompt.skill_label}</span>}
-        </div>
-        <p className="font-serif text-xl leading-snug">{prompt.text}</p>
-        {!data.rest_day && (
-          <dl className="space-y-1 text-sm">
-            <div>
-              <dt className="inline font-semibold text-ink2">Constraint: </dt>
-              <dd className="inline">{prompt.constraint}</dd>
-            </div>
-            <div>
-              <dt className="inline font-semibold text-ink2">Judged on: </dt>
-              <dd className="inline">{prompt.criterion}</dd>
-            </div>
-          </dl>
-        )}
-        {prompt.regenerations_left > 0 && (
-          <button className="btn-ghost" disabled={!!busy} onClick={regenerate} title={`${prompt.regenerations_left} left today`}>
-            {busy === "regen" ? "…" : "New prompt"}
-          </button>
-        )}
-      </section>
-
-      {exercise && (
-        <section className="card space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="label">Exercise · {exercise.minutes} min</p>
-            <span className="chip">{exercise.skill_label}</span>
-          </div>
-          <h2 className="text-lg font-semibold">{exercise.title}</h2>
-          <p className={showInstructions ? "" : "line-clamp-3"} onClick={() => setShowInstructions((s) => !s)}>
-            {exercise.instructions}
           </p>
-          <dl className="space-y-1 text-sm">
-            <div>
-              <dt className="inline font-semibold text-ink2">Constraint: </dt>
-              <dd className="inline">{exercise.constraint}</dd>
-            </div>
-            <div>
-              <dt className="inline font-semibold text-ink2">Judged on: </dt>
-              <dd className="inline">{exercise.criterion}</dd>
-            </div>
-          </dl>
-        </section>
+        )}
+        <ErrorText error={actionError} />
+      </div>
+
+      {challenge && challenge.status !== "upcoming" && (
+        <Link href="/challenge" className="card flex items-center gap-4 p-4 transition active:scale-[0.99]">
+          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+            <svg width="48" height="48" viewBox="0 0 48 48" className="-rotate-90" aria-hidden>
+              <circle cx="24" cy="24" r="20" fill="none" stroke="var(--surface-2)" strokeWidth="5" />
+              <circle
+                cx="24" cy="24" r="20" fill="none" stroke={challenge.status === "broken" ? "var(--bad)" : "var(--accent)"} strokeWidth="5" strokeLinecap="round"
+                strokeDasharray={`${(challenge.days_done / challenge.length) * 125.7} 125.7`}
+                opacity={challenge.days_done ? 1 : 0}
+              />
+            </svg>
+            <span className="tabular absolute text-xs font-bold">{challenge.days_done}</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{challenge.name}</p>
+            <p className="text-sm text-ink2">
+              {challenge.status === "broken"
+                ? "Missed a day. Tap to restart"
+                : challenge.status === "complete"
+                  ? "Finished"
+                  : `Day ${challenge.day_number} of ${challenge.length}${challenge.streak ? ` · ${challenge.streak} in a row` : ""}`}
+            </p>
+          </div>
+          <svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-muted" aria-hidden>
+            <path d="m1 1 6 6-6 6" />
+          </svg>
+        </Link>
       )}
 
-      <section className="card space-y-3">
-        <p className="label">Reading</p>
-        {book ? (
-          <>
-            <div>
-              <p className="font-semibold">{book.title}</p>
-              <p className="text-sm text-ink2">
-                {book.author ? `${book.author} · ` : ""}page {book.current_page}
-                {book.total_pages ? ` of ${book.total_pages}` : ""}
-              </p>
-            </div>
-            {book.total_pages ? (
-              <div className="h-1.5 overflow-hidden rounded-full bg-surface2">
-                <div className="h-full bg-read" style={{ width: `${Math.min(100, (100 * book.current_page) / book.total_pages)}%` }} />
-              </div>
-            ) : null}
-            <button className="btn-ghost w-full py-3" onClick={() => setReading(true)}>
-              Log reading
+      <Section
+        title={data.rest_day ? "Rest day · free write" : "Today's prompt"}
+        action={
+          prompt.regenerations_left > 0 && (
+            <button className="btn-plain text-[13px]" disabled={!!busy} onClick={regenerate}>
+              {busy === "regen" ? "Thinking…" : "Shuffle"}
             </button>
-            <ReadSheet book={book} open={reading} onClose={() => setReading(false)} />
-          </>
+          )
+        }
+      >
+        <article className="card space-y-4">
+          {prompt.skill_label && <span className="chip">{prompt.skill_label}</span>}
+          <p className="font-serif text-[21px] leading-[1.45] tracking-[-0.005em]">{prompt.text}</p>
+          {!data.rest_day && (
+            <div className="grid gap-3 border-t border-[var(--gridline)] pt-4 text-sm">
+              <div>
+                <p className="text-xs font-semibold text-muted">Constraint</p>
+                <p className="mt-0.5 text-ink2">{prompt.constraint}</p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-muted">Aim for</p>
+                <p className="mt-0.5 text-ink2">{prompt.criterion}</p>
+              </div>
+            </div>
+          )}
+        </article>
+      </Section>
+
+      {exercise && (
+        <Section title={`Exercise · ${exercise.minutes} min`}>
+          <button className="card w-full space-y-2 text-left" onClick={() => setShowExercise((s) => !s)} aria-expanded={showExercise}>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-[17px] font-semibold tracking-[-0.01em]">{exercise.title}</h3>
+              <span className="chip shrink-0">{exercise.skill_label}</span>
+            </div>
+            <p className={`text-[15px] leading-relaxed text-ink2 ${showExercise ? "" : "line-clamp-2"}`}>{exercise.instructions}</p>
+            {showExercise ? (
+              <div className="grid gap-3 border-t border-[var(--gridline)] pt-3 text-sm">
+                <div>
+                  <p className="text-xs font-semibold text-muted">Constraint</p>
+                  <p className="mt-0.5 text-ink2">{exercise.constraint}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted">Aim for</p>
+                  <p className="mt-0.5 text-ink2">{exercise.criterion}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[13px] font-semibold text-accent">Show more</p>
+            )}
+          </button>
+        </Section>
+      )}
+
+      <Section title="Reading">
+        {book ? (
+          <button className="card flex w-full items-center gap-4 text-left transition active:scale-[0.99]" onClick={() => setReading(true)}>
+            <BookCover title={book.title} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div>
+                <p className="truncate font-semibold">{book.title}</p>
+                <p className="truncate text-sm text-ink2">
+                  {book.author ? `${book.author} · ` : ""}p. {book.current_page}
+                  {book.total_pages ? ` of ${book.total_pages}` : ""}
+                </p>
+              </div>
+              {book.total_pages ? <ProgressBar value={book.current_page} max={book.total_pages} color="var(--read)" /> : null}
+            </div>
+            <span className="chip shrink-0 bg-[color-mix(in_srgb,var(--read)_14%,transparent)] font-semibold text-read">Log</span>
+          </button>
         ) : (
-          <Link href="/library" className="btn-ghost w-full">
+          <Link href="/library" className="card flex items-center justify-between font-semibold">
             Add the book you&apos;re reading
+            <span className="text-accent">Add</span>
           </Link>
         )}
-      </section>
+      </Section>
 
-      <PaperSheet open={paper} onClose={() => setPaper(false)} />
+      {book && <ReadSheet book={book} open={reading} onClose={() => setReading(false)} />}
+      <LogSheet open={logSheet} goal={goals.write_minutes} onClose={() => setLogSheet(false)} />
     </div>
   );
 }
 
-function PaperSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function LogSheet({ open, goal, onClose }: { open: boolean; goal: number; onClose: () => void }) {
   const [minutes, setMinutes] = useState("");
   const [error, setError] = useState<unknown>(null);
-  const save = async () => {
+  const [busy, setBusy] = useState(false);
+  const presets = Array.from(new Set([10, goal, 30, 45, 60])).sort((a, b) => a - b);
+  const save = async (m: number) => {
+    setBusy(true);
+    setError(null);
     try {
-      await post("/api/sessions/manual", { minutes: Number(minutes) });
-      refreshAll("/api/today", "/api/days", "/api/stats", "/api/challenge");
+      await post("/api/sessions/manual", { minutes: m });
+      refreshAll(...REFRESH);
       setMinutes("");
       onClose();
     } catch (e) {
       setError(e);
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <Sheet open={open} onClose={onClose} title="Log writing">
-      <div className="space-y-4">
-        <p className="text-ink2">How many minutes did you write today?</p>
-        <input className="input text-center text-2xl" inputMode="numeric" placeholder="Minutes" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ""))} />
+      <div className="space-y-5">
+        <div className="grid grid-cols-5 gap-2">
+          {presets.map((p) => (
+            <button key={p} className="btn-ghost h-14 flex-col gap-0 rounded-2xl px-0 py-0" disabled={busy} onClick={() => save(p)}>
+              <span className="tabular text-lg font-bold leading-none">{p}</span>
+              <span className="text-[11px] font-medium text-muted">min</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <input
+            className="input tabular flex-1 text-lg"
+            inputMode="numeric"
+            placeholder="Other amount"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ""))}
+          />
+          <button className="btn-primary px-6" disabled={busy || !minutes || Number(minutes) <= 0} onClick={() => save(Number(minutes))}>
+            Log
+          </button>
+        </div>
         <ErrorText error={error} />
-        <button className="btn-primary w-full" disabled={!minutes || Number(minutes) <= 0} onClick={save}>
-          Log {minutes || 0} minutes
-        </button>
       </div>
     </Sheet>
   );

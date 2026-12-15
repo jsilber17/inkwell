@@ -1,6 +1,6 @@
 // App-shell service worker: static assets cache-first, pages network-first
 // with an offline fallback, API never cached (always live data).
-const CACHE = "inkwell-v1";
+const CACHE = "inkwell-v2";
 const SHELL = ["/", "/write", "/library", "/progress", "/challenge", "/settings", "/piece", "/edit", "/login", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

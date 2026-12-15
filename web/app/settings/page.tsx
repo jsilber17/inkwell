@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ErrorText, Loading, PageTitle } from "@/components/Bits";
+import { ErrorText, Loading, PageTitle, Section } from "@/components/Bits";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { downloadFile, patch, post, refreshAll, useApi } from "@/lib/api";
 import type { Settings } from "@/lib/types";
@@ -79,14 +79,17 @@ function SettingsView() {
   const set = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
 
   return (
-    <div className="space-y-5">
-      <Link href="/" className="text-sm text-muted">
-        ← Today
+    <div className="space-y-6">
+      <Link href="/" className="-mb-3 inline-flex items-center gap-1 pt-1 text-[15px] font-medium text-accent">
+        <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M7.5 1.5 1.5 7.5l6 6" />
+        </svg>
+        Today
       </Link>
       <PageTitle>Settings</PageTitle>
 
-      <section className="card space-y-4">
-        <p className="label">Daily goals</p>
+      <Section title="Daily goals">
+        <div className="card space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Minutes writing">
             <input className="input" inputMode="numeric" value={form.write_minutes ?? ""} onChange={set("write_minutes")} />
@@ -108,17 +111,19 @@ function SettingsView() {
         <Field label="When do you write?" hint="Your plan for each day. Reminders arrive in a later version; for now, an iPhone Shortcut automation that opens the app at this time works well.">
           <input className="input" type="time" value={form.writing_time ?? "20:00"} onChange={set("writing_time")} />
         </Field>
-      </section>
+        </div>
+      </Section>
 
-      <section className="card space-y-4">
-        <p className="label">Challenge</p>
+      <Section title="Challenge">
+        <div className="card space-y-4">
         <Field label="Start date" hint={`${data.challenge_days} days from this date.`}>
           <input className="input" type="date" value={form.challenge_start ?? ""} onChange={set("challenge_start")} />
         </Field>
-      </section>
+        </div>
+      </Section>
 
-      <section className="card space-y-4">
-        <p className="label">AI</p>
+      <Section title="AI">
+        <div className="card space-y-4">
         <p className="text-sm">
           This month: <span className="font-semibold">${data.usage.cost_usd.toFixed(2)}</span> across {data.usage.calls} calls.
           {!data.ai_available && " AI isn't configured on the server yet, so prompts come from the built-in bank."}
@@ -126,28 +131,30 @@ function SettingsView() {
         <Field label="Monthly spend cap (USD)" hint="AI buttons pause until the 1st once this is reached.">
           <input className="input" inputMode="decimal" value={form.spend_cap_usd ?? ""} onChange={set("spend_cap_usd")} />
         </Field>
-      </section>
+        </div>
+      </Section>
 
       <ErrorText error={err} />
-      <button className="btn-primary w-full py-3" onClick={save}>
+      <button className="btn-primary h-12 w-full" onClick={save}>
         {saved ? "Saved" : "Save settings"}
       </button>
 
-      <section className="card space-y-3">
-        <p className="label">Your data</p>
+      <Section title="Your data">
+        <div className="card space-y-3">
         <button className="btn-ghost w-full" onClick={exportAll} disabled={exporting}>
           {exporting ? "Preparing…" : "Export everything (JSON and Markdown)"}
         </button>
-        <div className="space-y-2 border-t border-hairline pt-3">
+        <div className="space-y-2 border-t border-[var(--gridline)] pt-4">
           <p className="text-sm text-ink2">Delete all writing, reading, feedback and settings. Type DELETE to confirm.</p>
           <input className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" autoCapitalize="characters" />
           <button className="btn w-full bg-bad text-white" disabled={confirm !== "DELETE"} onClick={deleteAll}>
             Delete everything
           </button>
         </div>
-      </section>
+        </div>
+      </Section>
 
-      <button className="btn-ghost w-full" onClick={() => signOut()}>
+      <button className="btn-ghost w-full bg-surface text-bad shadow-[var(--shadow)]" onClick={() => signOut()}>
         Sign out
       </button>
     </div>

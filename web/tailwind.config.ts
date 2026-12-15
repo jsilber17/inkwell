@@ -16,6 +16,8 @@ export default {
         hairline: v("gridline"),
         accent: v("accent"),
         "accent-ink": v("accent-ink"),
+        primary: v("primary"),
+        "primary-ink": v("primary-ink"),
         read: v("read"),
         good: v("good"),
         bad: v("bad"),
@@ -23,7 +25,8 @@ export default {
         del: v("del"),
       },
       fontFamily: {
-        sans: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        sans: ["-apple-system", "BlinkMacSystemFont", "\"SF Pro Text\"", "Inter", "system-ui", "\"Segoe UI\"", "sans-serif"],
+        display: ["-apple-system", "BlinkMacSystemFont", "\"SF Pro Display\"", "Inter", "system-ui", "sans-serif"],
         serif: ["\"Iowan Old Style\"", "\"Palatino Linotype\"", "Palatino", "Georgia", "serif"],
       },
     },
