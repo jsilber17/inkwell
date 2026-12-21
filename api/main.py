@@ -23,7 +23,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import ai, craft
-from .auth import require_user
+from .auth import require_service, require_user
 from .store import FirestoreStore, MemoryStore, Store, new_id
 
 log = logging.getLogger("inkwell")
@@ -811,6 +811,21 @@ def days(_: User, store: StoreDep, start: str = Query(...), end: str = Query(...
     if start > end or (datetime.date.fromisoformat(end) - datetime.date.fromisoformat(start)).days > 400:
         raise HTTPException(422, "Bad range")
     return {"days": sorted(list_days(store, start, end).values(), key=lambda d: d["date"])}
+
+
+@app.get("/api/integrations/days")
+def integration_days(
+    _: Annotated[str, Depends(require_service)], store: StoreDep, start: str = Query(...), end: str = Query(...),
+):
+    """Daily writing totals only (no piece text), for the Silber goals dashboard."""
+    start, end = parse_date(start), parse_date(end)
+    if start > end or (datetime.date.fromisoformat(end) - datetime.date.fromisoformat(start)).days > 400:
+        raise HTTPException(422, "Bad range")
+    days = sorted(list_days(store, start, end).values(), key=lambda d: d["date"])
+    return {"days": [
+        {k: d[k] for k in ("date", "write_minutes", "words", "write_done")}
+        for d in days if d["write_minutes"] or d["words"] or d["write_done"]
+    ]}
 
 
 @app.get("/api/days/{date}/detail")
